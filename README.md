@@ -1,5 +1,5 @@
 # Magnolia
-- See [r0](https://github.com/ym2413-opll/magnolia/blob/master/plan/r0.md) for details.
+- See [\[r0\]](https://github.com/ym2413-opll/magnolia/blob/master/plan/r0.md) for details.
 
 ## 구성
 - `plan`: 설계안이 들어 있는 폴더.
