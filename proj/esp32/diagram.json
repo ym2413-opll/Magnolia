@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "author": "AlphaGot",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": { "flashSize": "16", "psramSize": "8" }
+    },
+    {
+      "type": "chip-st7789",
+      "id": "lcd",
+      "top": 40,
+      "left": 280
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:GND.1", "lcd:GND", "black", [ "h20", "v180", "h200", "v-250" ] ],
+    [ "esp:3V3.1", "lcd:VCC", "red", [ "h30", "v-60", "h210" ] ],
+    [ "esp:17", "lcd:SCK", "yellow", [ "h40", "v-70", "h200" ] ],
+    [ "esp:15", "lcd:MOSI", "green", [ "h50", "v-80", "h190" ] ],
+    [ "esp:10", "lcd:CS", "blue", [ "h60", "v-90", "h500", "v130" ] ],
+    [ "esp:7", "lcd:DC", "purple", [ "h70", "v-100", "h500", "v150" ] ],
+    [ "esp:18", "lcd:RST", "orange", [ "h80", "v-110", "h500", "v170" ] ],
+    [ "esp:3V3.1", "lcd:BLK", "red", [ "h30", "v-120", "h560", "v190" ] ]
+  ],
+  "dependencies": {
+    "chip-st7789": "chips/st7789.chip.json"
+  }
+}

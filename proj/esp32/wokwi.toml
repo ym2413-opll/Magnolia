@@ -1,0 +1,8 @@
+[wokwi]
+version = 1
+firmware = '.pio/build/dfrobot_firebeetle2_esp32s3/firmware.bin'
+elf = '.pio/build/dfrobot_firebeetle2_esp32s3/firmware.elf'
+
+[[chip]]
+name = 'st7789'
+binary = 'chips/st7789.chip.wasm'
