@@ -8,28 +8,165 @@
       "id": "esp",
       "top": 0,
       "left": 0,
-      "attrs": { "flashSize": "16", "psramSize": "8" }
+      "attrs": {"flashSize": "16", "psramSize": "8", "psramType": "octal"}
     },
     {
       "type": "chip-st7789",
       "id": "lcd",
       "top": 40,
       "left": 280
+    },
+    {
+      "type": "chip-tcs34725",
+      "id": "colorSensor",
+      "top": 4,
+      "left": -355,
+      "attrs": {"red": "31", "green": "30", "blue": "51"}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "sensorCaption",
+      "top": 115,
+      "left": -375,
+      "attrs": {"text": "TCS34725 · I²C 0x29\nSDA 9 · SCL 11"}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lcdPower",
+      "top": 345,
+      "left": 320,
+      "attrs": {"text": "ST7789 · LCD 테스트\n모델 전원 3.3 V / 실물 DIS200054 사양 5 V"}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "measure",
+      "top": 335,
+      "left": -300,
+      "attrs": {"color": "green", "label": "측정 · IO12", "key": "1"}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "measurePullup",
+      "top": 272,
+      "left": -294,
+      "rotate": 90,
+      "attrs": {"value": "10000"}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "aux1",
+      "top": 335,
+      "left": -120,
+      "attrs": {"color": "blue", "label": "보조 1 · IO13", "key": "2"}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "aux1Pullup",
+      "top": 272,
+      "left": -114,
+      "rotate": 90,
+      "attrs": {"value": "10000"}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "aux2",
+      "top": 335,
+      "left": 60,
+      "attrs": {"color": "yellow", "label": "보조 2 · IO14", "key": "3"}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "aux2Pullup",
+      "top": 272,
+      "left": 66,
+      "rotate": 90,
+      "attrs": {"value": "10000"}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "externalChargingMode",
+      "top": 450,
+      "left": -270,
+      "attrs": {"text": "분리 충전 구성 · 단자 배선 예시\n배터리는 TP4056에만 연결합니다. 시뮬레이터의 ESP32는 USB로 동작합니다."}
+    },
+    {
+      "type": "chip-szh-lip001",
+      "id": "tp4056",
+      "top": 531,
+      "left": -235,
+      "attrs": {}
+    },
+    {
+      "type": "chip-dtp103040",
+      "id": "lipo",
+      "top": 544,
+      "left": 100,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "chargerLegend",
+      "top": 645,
+      "left": -270,
+      "attrs": {"text": "SZH-LIP001 · TP4056\nUSB-C 5 V 입력, 최대 충전 전류 1 A\n입력과 OUT 단자는 이 도면에서 개방"}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "batteryLegend",
+      "top": 645,
+      "left": 95,
+      "attrs": {"text": "DTP103040 · Li-Po 1셀\n3.7 V, 1200 mAh, Molex 1.25 mm 2핀\n실물 충전 전 팩 허용 전류·보호회로 확인"}
+    },
+    {
+      "type": "chip-firebeetle-camera",
+      "id": "cameraModule",
+      "top": 757,
+      "left": -235,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "cameraLegend",
+      "top": 750,
+      "left": 95,
+      "attrs": {"text": "실물 카메라 → FireBeetle CAM 리본 단자\n현재는 연결 표기만 지원합니다.\n실물 통합 전 LCD DC(GPIO7)를 카메라와 분리하세요."}
     }
   ],
   "connections": [
-    [ "esp:TX", "$serialMonitor:RX", "", [] ],
-    [ "esp:RX", "$serialMonitor:TX", "", [] ],
-    [ "esp:GND.1", "lcd:GND", "black", [ "h20", "v180", "h200", "v-250" ] ],
-    [ "esp:3V3.1", "lcd:VCC", "red", [ "h30", "v-60", "h210" ] ],
-    [ "esp:17", "lcd:SCK", "yellow", [ "h40", "v-70", "h200" ] ],
-    [ "esp:15", "lcd:MOSI", "green", [ "h50", "v-80", "h190" ] ],
-    [ "esp:10", "lcd:CS", "blue", [ "h60", "v-90", "h500", "v130" ] ],
-    [ "esp:7", "lcd:DC", "purple", [ "h70", "v-100", "h500", "v150" ] ],
-    [ "esp:18", "lcd:RST", "orange", [ "h80", "v-110", "h500", "v170" ] ],
-    [ "esp:3V3.1", "lcd:BLK", "red", [ "h30", "v-120", "h560", "v190" ] ]
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["esp:GND.1", "lcd:GND", "black", ["h20", "v180", "h200", "v-250"]],
+    ["esp:3V3.1", "lcd:VCC", "red", ["h30", "v-60", "h210"]],
+    ["esp:17", "lcd:SCK", "yellow", ["h40", "v-70", "h200"]],
+    ["esp:15", "lcd:MOSI", "green", ["h50", "v-80", "h190"]],
+    ["esp:10", "lcd:CS", "blue", ["h60", "v-90", "h500", "v130"]],
+    ["esp:7", "lcd:DC", "purple", ["h70", "v-100", "h500", "v150"]],
+    ["esp:18", "lcd:RST", "orange", ["h80", "v-110", "h500", "v170"]],
+    ["esp:3V3.1", "lcd:BLK", "red", ["h30", "v-120", "h560", "v190"]],
+    ["colorSensor:VCC", "esp:3V3.1", "red", ["h-38.4", "v-57.6"]],
+    ["colorSensor:GND", "esp:GND.1", "black", ["h-19.2", "v-38.4"]],
+    ["colorSensor:SDA", "esp:9", "teal", ["h38.4"]],
+    ["colorSensor:SCL", "esp:11", "gold", ["h57.6"]],
+    ["measurePullup:2", "measure:1.l", "green", ["v9.6"]],
+    ["measure:1.r", "esp:12", "green", ["h19.2", "v-57.6"]],
+    ["esp:3V3.1", "measurePullup:1", "red", ["h-19.2", "v9.6"]],
+    ["esp:GND.1", "measure:2.l", "black", ["h-38.4", "v57.6"]],
+    ["aux1Pullup:2", "aux1:1.l", "green", ["v9.6"]],
+    ["aux1:1.r", "esp:13", "green", ["h28.8", "v-67.2"]],
+    ["measurePullup:1", "aux1Pullup:1", "red", []],
+    ["measure:2.r", "aux1:2.l", "black", ["v28.8", "*", "v28.8"]],
+    ["aux2Pullup:2", "aux2:1.l", "green", ["v9.6"]],
+    ["aux2:1.r", "esp:14", "green", ["h38.4", "v-76.8"]],
+    ["aux1Pullup:1", "aux2Pullup:1", "red", []],
+    ["aux1:2.r", "aux2:2.l", "black", ["v28.8", "*", "v28.8"]],
+    ["tp4056:B+", "lipo:BAT+", "red", ["h43.2", "v0"]],
+    ["tp4056:B-", "lipo:BAT-", "black", ["h62.4", "v0"]]
   ],
   "dependencies": {
-    "chip-st7789": "chips/st7789.chip.json"
+    "chip-st7789": "chips/st7789.chip.json",
+    "chip-tcs34725": "chips/tcs34725.chip.json",
+    "chip-szh-lip001": "chips/szh-lip001.chip.json",
+    "chip-dtp103040": "chips/dtp103040.chip.json",
+    "chip-firebeetle-camera": "chips/firebeetle-camera.chip.json"
   }
 }

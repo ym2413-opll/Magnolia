@@ -1,0 +1,10 @@
+{
+  "name": "TCS34725",
+  "author": "Magnolia project",
+  "pins": ["VCC", "GND", "SCL", "SDA"],
+  "controls": [
+    { "id": "red", "label": "Red light", "type": "range", "min": 0, "max": 255, "step": 1 },
+    { "id": "green", "label": "Green light", "type": "range", "min": 0, "max": 255, "step": 1 },
+    { "id": "blue", "label": "Blue light", "type": "range", "min": 0, "max": 255, "step": 1 }
+  ]
+}

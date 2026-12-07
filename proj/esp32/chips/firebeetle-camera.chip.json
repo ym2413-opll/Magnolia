@@ -1,0 +1,5 @@
+{
+  "name": "FireBeetle camera",
+  "author": "현실 컬러 피커",
+  "pins": ["CAM-FPC", "", "", ""]
+}
