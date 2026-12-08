@@ -6,3 +6,19 @@ elf = '.pio/build/dfrobot_firebeetle2_esp32s3/firmware.elf'
 [[chip]]
 name = 'st7789'
 binary = 'chips/st7789.chip.wasm'
+
+[[chip]]
+name = 'tcs34725'
+binary = 'chips/tcs34725.chip.wasm'
+
+[[chip]]
+name = 'szh-lip001'
+binary = 'chips/szh-lip001.chip.wasm'
+
+[[chip]]
+name = 'dtp103040'
+binary = 'chips/dtp103040.chip.wasm'
+
+[[chip]]
+name = 'firebeetle-camera'
+binary = 'chips/firebeetle-camera.chip.wasm'
