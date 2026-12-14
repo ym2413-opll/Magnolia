@@ -10,6 +10,7 @@
 #include "esp_err.h"
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #define DISPLAY_MAX_DMA_BYTES  (DISPLAY_WIDTH * 60 * sizeof(uint16_t))
@@ -17,6 +18,7 @@
 #define DISPLAY_SPI_QUEUE_SIZE 16
 
 static spi_device_handle_t spi_lcd = NULL;
+static SemaphoreHandle_t display_mutex = NULL;
 static uint16_t *framebuffer = NULL;
 static bool fb_is_dma = false;
 static uint16_t *bounce_buf[2] = { NULL, NULL };
@@ -185,6 +187,13 @@ bool display_init(void) {
         return true;
     }
 
+    if (display_mutex == NULL) {
+        display_mutex = xSemaphoreCreateRecursiveMutex();
+        if (display_mutex == NULL) {
+            return false;
+        }
+    }
+
     gpio_config_t io_conf = { 0 };
     io_conf.pin_bit_mask = (1ULL << DISPLAY_PIN_DC) | (1ULL << DISPLAY_PIN_RST);
     io_conf.mode = GPIO_MODE_OUTPUT;
@@ -259,6 +268,18 @@ uint16_t *display_get_framebuffer(void) {
     return framebuffer;
 }
 
+void display_lock(void) {
+    if (display_mutex != NULL) {
+        xSemaphoreTakeRecursive(display_mutex, portMAX_DELAY);
+    }
+}
+
+void display_unlock(void) {
+    if (display_mutex != NULL) {
+        xSemaphoreGiveRecursive(display_mutex);
+    }
+}
+
 void display_cmd_buf_init(display_cmd_buf_t *cb) {
     if (cb != NULL) {
         cb->count = 0;
@@ -271,36 +292,35 @@ void display_cmd_buf_reset(display_cmd_buf_t *cb) {
     }
 }
 
-bool display_cmd_buf_push_rect(display_cmd_buf_t *cb, uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+bool display_cmd_buf_push_rect(display_cmd_buf_t *cb, vec2i_t pos, vec2i_t size) {
     if (cb == NULL) {
         return false;
     }
-    if (w == 0 || h == 0 || x >= DISPLAY_WIDTH || y >= DISPLAY_HEIGHT) {
+    if (size.x <= 0 || size.y <= 0) {
         return true;
     }
 
-    uint32_t x2 = (uint32_t)x + (uint32_t)w;
-    uint32_t y2 = (uint32_t)y + (uint32_t)h;
-    if (x2 > DISPLAY_WIDTH) {
-        x2 = DISPLAY_WIDTH;
+    int x0 = (pos.x < 0) ? 0 : pos.x;
+    int y0 = (pos.y < 0) ? 0 : pos.y;
+    int x1 = pos.x + size.x;
+    int y1 = pos.y + size.y;
+    if (x1 > DISPLAY_WIDTH) {
+        x1 = DISPLAY_WIDTH;
     }
-    if (y2 > DISPLAY_HEIGHT) {
-        y2 = DISPLAY_HEIGHT;
+    if (y1 > DISPLAY_HEIGHT) {
+        y1 = DISPLAY_HEIGHT;
     }
-
-    uint16_t clipped_w = (uint16_t)(x2 - x);
-    uint16_t clipped_h = (uint16_t)(y2 - y);
-    if (clipped_w == 0 || clipped_h == 0) {
+    if (x0 >= x1 || y0 >= y1) {
         return true;
     }
     if (cb->count >= DISPLAY_CMD_BUF_CAPACITY) {
         return false;
     }
 
-    cb->rects[cb->count].x = x;
-    cb->rects[cb->count].y = y;
-    cb->rects[cb->count].w = clipped_w;
-    cb->rects[cb->count].h = clipped_h;
+    cb->rects[cb->count].x = (uint16_t)x0;
+    cb->rects[cb->count].y = (uint16_t)y0;
+    cb->rects[cb->count].w = (uint16_t)(x1 - x0);
+    cb->rects[cb->count].h = (uint16_t)(y1 - y0);
     cb->count++;
     return true;
 }
@@ -322,18 +342,20 @@ void display_cmd_buf_submit(const display_cmd_buf_t *cb) {
         return;
     }
 
+    display_lock();
     ESP_ERROR_CHECK(spi_device_acquire_bus(spi_lcd, portMAX_DELAY));
     for (size_t i = 0; i < cb->count; i++) {
         queue_rect_locked(&cb->rects[i]);
     }
     drain_all();
     spi_device_release_bus(spi_lcd);
+    display_unlock();
 }
 
-void display_flush_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+void display_flush_rect(vec2i_t pos, vec2i_t size) {
     display_cmd_buf_t cb;
     display_cmd_buf_init(&cb);
-    display_cmd_buf_push_rect(&cb, x, y, w, h);
+    display_cmd_buf_push_rect(&cb, pos, size);
     display_cmd_buf_submit(&cb);
 }
 

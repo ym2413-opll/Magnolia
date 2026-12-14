@@ -4,13 +4,36 @@
 #include "display.h"
 #include "text.h"
 
-#include "momoi.h"
-
 #include "font/galmuri11_12_1b.h"
 #include "font/galmuri11_12_bold_1b.h"
 #include "font/pretendardjp_regular_16_4b.h"
 
-extern const momoi_t momoi;
+#include "image/kuroko.h"
+#include "image/ui.h"
+
+#include "test/camtest.h"
+
+void cam_thread(void* arg) {
+    static int frame = 0;
+
+    uint16_t* disp = display_get_framebuffer();
+
+    const size_t frame_pixels = (size_t)camtest.size.x * (size_t)camtest.size.y;
+
+    while (true) {
+        display_lock();
+        memcpy(disp, camtest.frames + (frame_pixels * (size_t)frame), frame_pixels * sizeof(uint16_t));
+        display_flush_rect(vec2i(0, 0), camtest.size);
+        display_unlock();
+
+        vTaskDelay(pdMS_TO_TICKS(83));
+
+        frame++;
+        frame %= camtest.frame_count;
+    }
+
+    vTaskDelete(NULL);
+}
 
 void setup() {
     Serial.begin(115200);
@@ -22,19 +45,15 @@ void setup() {
         }
     }
 
-    uint16_t* db = display_get_framebuffer();
-
-    for (int i=0; i<momoi.height; i++)
-    {
-        // memcpy(db + (i * 240) + 3, momoi.pixel_data + (i * momoi.width * 2), momoi.width * 2);
-    }
-
-    display_flush_full();
-
+    image_init();
     text_init();
 
-    text_draw("The quick brown fox jumps over a lazy dog.\n\n다람쥐 헌 쳇바퀴에 타고파. 키스의 고유 조건은 입술끼리 만나야 하고 특별한 기술은 필요치 않다.", &galmuri11_12_bold_1b, vec2i(8, 8), 240 - 16, display_rgb565_be(31, 0, 0));
-    text_draw("20280908이 올까요\nRepublic of Korea Army sucks", &pretendardjp_regular_16_4b, vec2i(8, 128), 240 - 16, display_rgb565_be(0, 63, 0));
+    // image_draw(&ui    , vec2i(0,  0), 255);
+    // image_draw(&kuroko, vec2i(0, 36), 128);
+    //
+    // text_draw("나는 농구가 좋아요", &pretendardjp_regular_16_4b, vec2i(4, 4), 240 - 16, display_rgb565_be(0, 63, 0));
+
+    xTaskCreatePinnedToCore(cam_thread, "camera", 4096, NULL, 2, NULL, 0);
 }
 
 void loop() {

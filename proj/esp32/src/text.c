@@ -17,12 +17,10 @@ static const uint16_t DRAM_ATTR BIT_MASK_MSB16[8] __attribute__((aligned(16))) =
 };
 
 static uint16_t* disp_buffer;
-static display_cmd_buf_t cmdbuf;
 
 void text_init(void)
 {
     disp_buffer = display_get_framebuffer();
-    display_cmd_buf_init(&cmdbuf);
 }
 
 static int finder(const font_t* font, const codepoint_t codepoint)
@@ -40,14 +38,6 @@ static int finder(const font_t* font, const codepoint_t codepoint)
     }
 
     return -1;
-}
-
-static inline uint32_t expand_rgb565(uint16_t c) {
-    return ((uint32_t)(c & 0x07E0U) << 16) | (c & 0xF81FU);
-}
-
-static inline uint16_t compact_rgb565(uint32_t x) {
-    return (uint16_t)(((x >> 16) & 0x07E0U) | (x & 0xF81FU));
 }
 
 static void IRAM_ATTR draw_1b(const uint8_t* restrict glyph_bmp,
@@ -108,9 +98,9 @@ static void IRAM_ATTR draw_1b(const uint8_t* restrict glyph_bmp,
 
 static inline uint16_t blend_4b_px(uint16_t raw_bg_be, uint32_t fg_exp, uint8_t a4) {
     uint32_t alpha = (uint32_t)a4 + (a4 >> 3);
-    uint32_t bg_exp = expand_rgb565(__builtin_bswap16(raw_bg_be));
+    uint32_t bg_exp = display_expand_rgb565(__builtin_bswap16(raw_bg_be));
     uint32_t res_exp = (fg_exp * alpha + bg_exp * (16U - alpha)) >> 4;
-    return __builtin_bswap16(compact_rgb565(res_exp));
+    return __builtin_bswap16(display_compact_rgb565(res_exp));
 }
 
 static void IRAM_ATTR draw_4b(const uint8_t* restrict glyph_bmp,
@@ -119,7 +109,7 @@ static void IRAM_ATTR draw_4b(const uint8_t* restrict glyph_bmp,
                               uint16_t fg_rgb565) {
     const int src_stride = (box.x + 1) >> 1;
     const uint16_t fg_le = __builtin_bswap16(fg_rgb565);
-    const uint32_t fg_exp = expand_rgb565(fg_le);
+    const uint32_t fg_exp = display_expand_rgb565(fg_le);
     const uint16_t fg_out = fg_rgb565;
 
     for (int y = 0; y < box.y; y++) {
@@ -190,16 +180,15 @@ static codepoint_t utf8_to_ucs2(const char* s)
     return ret;
 }
 
-static void push_line_rect(int x0, int y0, int x1, int y1)
+static void push_line_rect(display_cmd_buf_t *cb, vec2i_t p0, vec2i_t p1)
 {
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > DISPLAY_WIDTH) x1 = DISPLAY_WIDTH;
-    if (y1 > DISPLAY_HEIGHT) y1 = DISPLAY_HEIGHT;
-    if (x1 > x0 && y1 > y0)
+    if (p0.x < 0) p0.x = 0;
+    if (p0.y < 0) p0.y = 0;
+    if (p1.x > DISPLAY_WIDTH) p1.x = DISPLAY_WIDTH;
+    if (p1.y > DISPLAY_HEIGHT) p1.y = DISPLAY_HEIGHT;
+    if (p1.x > p0.x && p1.y > p0.y)
     {
-        display_cmd_buf_push_rect(&cmdbuf, (uint16_t)x0, (uint16_t)y0,
-                                  (uint16_t)(x1 - x0), (uint16_t)(y1 - y0));
+        display_cmd_buf_push_rect(cb, p0, vec2i(p1.x - p0.x, p1.y - p0.y));
     }
 }
 
@@ -207,14 +196,20 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 {
     if (!content || !font || !width) return;
 
-    display_cmd_buf_reset(&cmdbuf);
+    if (disp_buffer == NULL) {
+        disp_buffer = display_get_framebuffer();
+        if (disp_buffer == NULL) return;
+    }
+
+    display_cmd_buf_t cmdbuf;
+    display_cmd_buf_init(&cmdbuf);
 
     vec2i_t cursor = vec2i(0, 0);
     int slen = strlen(content);
-    int line_x0 = pos.x;
-    int line_x1 = pos.x;
-    int line_y0 = pos.y;
-    int line_y1 = pos.y + font->line_height;
+    vec2i_t line_p0 = pos;
+    vec2i_t line_p1 = vec2i(pos.x, pos.y + font->line_height);
+
+    display_lock();
 
     for (int str_cursor = 0; str_cursor < slen; str_cursor += utf8_len(content[str_cursor]))
     {
@@ -224,14 +219,12 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
         if (cp == 0x000A || cp == 0x000D) // CR or LF
         {
-            push_line_rect(line_x0, line_y0, line_x1, line_y1);
+            push_line_rect(&cmdbuf, line_p0, line_p1);
 
             cursor.x = 0;
             cursor.y += font->line_height;
-            line_x0 = pos.x;
-            line_x1 = pos.x;
-            line_y0 = pos.y + cursor.y;
-            line_y1 = pos.y + cursor.y + font->line_height;
+            line_p0 = vec2i(pos.x, pos.y + cursor.y);
+            line_p1 = vec2i(pos.x, pos.y + cursor.y + font->line_height);
 
             if (cursor.y + pos.y >= 240) break;
             continue;
@@ -243,14 +236,12 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
         if (cursor.x + gl.advance.x >= width)
         {
-            push_line_rect(line_x0, line_y0, line_x1, line_y1);
+            push_line_rect(&cmdbuf, line_p0, line_p1);
 
             cursor.x = 0;
             cursor.y += font->line_height;
-            line_x0 = pos.x;
-            line_x1 = pos.x;
-            line_y0 = pos.y + cursor.y;
-            line_y1 = pos.y + cursor.y + font->line_height;
+            line_p0 = vec2i(pos.x, pos.y + cursor.y);
+            line_p1 = vec2i(pos.x, pos.y + cursor.y + font->line_height);
 
             force_newline = true;
 
@@ -263,10 +254,10 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
         if (gl.data_len > 0) // whitespace
         {
-            if (cs.x < line_x0) line_x0 = cs.x;
-            if (cs.x + gl.size.x > line_x1) line_x1 = cs.x + gl.size.x;
-            if (cs.y < line_y0) line_y0 = cs.y;
-            if (cs.y + gl.size.y > line_y1) line_y1 = cs.y + gl.size.y;
+            if (cs.x < line_p0.x) line_p0.x = cs.x;
+            if (cs.x + gl.size.x > line_p1.x) line_p1.x = cs.x + gl.size.x;
+            if (cs.y < line_p0.y) line_p0.y = cs.y;
+            if (cs.y + gl.size.y > line_p1.y) line_p1.y = cs.y + gl.size.y;
 
             switch (gl.depth)
             {
@@ -282,9 +273,10 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
         if (cp == 0x0020 && cursor.x == 0 && force_newline) continue; // 줄 맨 앞이 띄어쓰기고 자동 줄바꿈이면 무시
 
         cursor.x += gl.advance.x;
-        if (pos.x + cursor.x > line_x1) line_x1 = pos.x + cursor.x;
+        if (pos.x + cursor.x > line_p1.x) line_p1.x = pos.x + cursor.x;
     }
 
-    push_line_rect(line_x0, line_y0, line_x1, line_y1);
+    push_line_rect(&cmdbuf, line_p0, line_p1);
     display_cmd_buf_submit(&cmdbuf);
+    display_unlock();
 }

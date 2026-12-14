@@ -1,6 +1,6 @@
 [wokwi]
 version = 1
-firmware = '.pio/build/dfrobot_firebeetle2_esp32s3/firmware.bin'
+firmware = '.pio/build/dfrobot_firebeetle2_esp32s3/flasher_args.json'
 elf = '.pio/build/dfrobot_firebeetle2_esp32s3/firmware.elf'
 
 [[chip]]
