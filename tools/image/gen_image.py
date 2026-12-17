@@ -95,7 +95,7 @@ def generate_image_files(
         'extern "C" {',
         "#endif",
         "",
-        f"extern const image_t {symbol_name};",
+        f"extern const rose_image_t {symbol_name};",
         "",
         "#ifdef __cplusplus",
         "}",
@@ -143,7 +143,7 @@ def generate_image_files(
 
     alpha_ptr = alpha_sym if emit_alpha else "NULL"
     c_lines.extend([
-        f"const image_t {symbol_name} = {{",
+        f"const rose_image_t {symbol_name} = {{",
         f"    .size = {{ {width}, {height} }},",
         f"    .rgb565 = {rgb_sym},",
         f"    .alpha4 = {alpha_ptr}",

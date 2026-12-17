@@ -11,19 +11,21 @@
 #include "display.h"
 #include "esp_attr.h"
 
+#ifdef ESP_PLATFORM
 static const uint16_t DRAM_ATTR BIT_MASK_MSB16[8] __attribute__((aligned(16))) = {
     0x0080, 0x0040, 0x0020, 0x0010,
     0x0008, 0x0004, 0x0002, 0x0001
 };
+#endif
 
 static uint16_t* disp_buffer;
 
-void text_init(void)
+void rose_text_init(void)
 {
-    disp_buffer = display_get_framebuffer();
+    disp_buffer = rose_display_get_framebuffer();
 }
 
-static int finder(const font_t* font, const codepoint_t codepoint)
+static int finder(const rose_font_t* font, const rose_codepoint_t codepoint)
 {
     int first = 0, last = font->glyph_count - 1;
 
@@ -41,10 +43,17 @@ static int finder(const font_t* font, const codepoint_t codepoint)
 }
 
 static void IRAM_ATTR draw_1b(const uint8_t* restrict glyph_bmp,
-                              vec2i_t box,
-                              vec2i_t pos,
+                              rose_vec2i_t box,
+                              rose_vec2i_t pos,
                               uint16_t fg_rgb565) {
+    int x0 = (pos.x < 0) ? -pos.x : 0;
+    int y0 = (pos.y < 0) ? -pos.y : 0;
+    int x1 = (pos.x + box.x > ROSE_DISPLAY_WIDTH) ? (ROSE_DISPLAY_WIDTH - pos.x) : box.x;
+    int y1 = (pos.y + box.y > ROSE_DISPLAY_HEIGHT) ? (ROSE_DISPLAY_HEIGHT - pos.y) : box.y;
+    if (x0 >= x1 || y0 >= y1) return;
+
     const int src_stride = (box.x + 7) >> 3;
+#ifdef ESP_PLATFORM
     uint16_t fg_vec[8] __attribute__((aligned(16)));
     for (int i = 0; i < 8; i++) fg_vec[i] = fg_rgb565;
 
@@ -54,17 +63,17 @@ static void IRAM_ATTR draw_1b(const uint8_t* restrict glyph_bmp,
         : : [mask] "r"(BIT_MASK_MSB16), [fg] "r"(fg_vec)
     );
 
-    for (int y = 0; y < box.y; y++) {
+    for (int y = y0; y < y1; y++) {
         const uint8_t* restrict src_row = glyph_bmp + (y * src_stride);
-        uint16_t * restrict dst_row = disp_buffer + ((pos.y + y) * DISPLAY_WIDTH) + pos.x;
-        int x = 0;
+        uint16_t * restrict dst_row = disp_buffer + ((pos.y + y) * ROSE_DISPLAY_WIDTH) + pos.x;
+        int x = x0;
 
-        while (x < box.x && (((uintptr_t)(dst_row + x) & 0x0FU) != 0)) {
+        while (x < x1 && (((uintptr_t)(dst_row + x) & 0x0FU) != 0)) {
             if (src_row[x >> 3] & (0x80U >> (x & 7))) dst_row[x] = fg_rgb565;
             x++;
         }
 
-        while (x + 8 <= box.x) {
+        while (x + 8 <= x1) {
             int bi = x >> 3, bo = x & 7;
             uint16_t two = ((uint16_t)src_row[bi] << 8) | (bo ? src_row[bi + 1] : 0);
             uint8_t b = (uint8_t)(two >> (8 - bo));
@@ -89,35 +98,60 @@ static void IRAM_ATTR draw_1b(const uint8_t* restrict glyph_bmp,
             x += 8;
         }
 
-        while (x < box.x) {
+        while (x < x1) {
             if (src_row[x >> 3] & (0x80U >> (x & 7))) dst_row[x] = fg_rgb565;
             x++;
         }
     }
+#else
+    for (int y = y0; y < y1; y++) {
+        const uint8_t* restrict src_row = glyph_bmp + (y * src_stride);
+        uint16_t * restrict dst_row = disp_buffer + ((pos.y + y) * ROSE_DISPLAY_WIDTH) + pos.x;
+        for (int x = x0; x < x1; x++) {
+            if (src_row[x >> 3] & (0x80U >> (x & 7))) dst_row[x] = fg_rgb565;
+        }
+    }
+#endif
 }
 
 static inline uint16_t blend_4b_px(uint16_t raw_bg_be, uint32_t fg_exp, uint8_t a4) {
     uint32_t alpha = (uint32_t)a4 + (a4 >> 3);
-    uint32_t bg_exp = display_expand_rgb565(__builtin_bswap16(raw_bg_be));
+    uint32_t bg_exp = rose_display_expand_rgb565(__builtin_bswap16(raw_bg_be));
     uint32_t res_exp = (fg_exp * alpha + bg_exp * (16U - alpha)) >> 4;
-    return __builtin_bswap16(display_compact_rgb565(res_exp));
+    return __builtin_bswap16(rose_display_compact_rgb565(res_exp));
 }
 
 static void IRAM_ATTR draw_4b(const uint8_t* restrict glyph_bmp,
-                              vec2i_t box,
-                              vec2i_t pos,
+                              rose_vec2i_t box,
+                              rose_vec2i_t pos,
                               uint16_t fg_rgb565) {
+    int x0 = (pos.x < 0) ? -pos.x : 0;
+    int y0 = (pos.y < 0) ? -pos.y : 0;
+    int x1 = (pos.x + box.x > ROSE_DISPLAY_WIDTH) ? (ROSE_DISPLAY_WIDTH - pos.x) : box.x;
+    int y1 = (pos.y + box.y > ROSE_DISPLAY_HEIGHT) ? (ROSE_DISPLAY_HEIGHT - pos.y) : box.y;
+    if (x0 >= x1 || y0 >= y1) return;
+
     const int src_stride = (box.x + 1) >> 1;
     const uint16_t fg_le = __builtin_bswap16(fg_rgb565);
-    const uint32_t fg_exp = display_expand_rgb565(fg_le);
+    const uint32_t fg_exp = rose_display_expand_rgb565(fg_le);
     const uint16_t fg_out = fg_rgb565;
 
-    for (int y = 0; y < box.y; y++) {
+    for (int y = y0; y < y1; y++) {
         const uint8_t* restrict src_row = glyph_bmp + (y * src_stride);
-        uint16_t * restrict dst_row = disp_buffer + ((pos.y + y) * DISPLAY_WIDTH) + pos.x;
+        uint16_t * restrict dst_row = disp_buffer + ((pos.y + y) * ROSE_DISPLAY_WIDTH) + pos.x;
 
-        int x = 0;
-        for (; x + 1 < box.x; x += 2) {
+        int x = x0;
+        if ((x & 1) != 0) {
+            uint8_t a1 = src_row[x >> 1] & 0x0FU;
+            if (a1 == 15) {
+                dst_row[x] = fg_out;
+            } else if (a1 > 0) {
+                dst_row[x] = blend_4b_px(dst_row[x], fg_exp, a1);
+            }
+            x++;
+        }
+
+        for (; x + 1 < x1; x += 2) {
             uint8_t packed = src_row[x >> 1];
             if (packed == 0) continue;
 
@@ -137,7 +171,7 @@ static void IRAM_ATTR draw_4b(const uint8_t* restrict glyph_bmp,
             }
         }
 
-        if (x < box.x) {
+        if (x < x1) {
             uint8_t a0 = src_row[x >> 1] >> 4;
             if (a0 == 15) {
                 dst_row[x] = fg_out;
@@ -157,7 +191,7 @@ static int8_t utf8_len(const unsigned char c)
     else return -1;
 }
 
-static codepoint_t utf8_to_ucs2(const char* s)
+static rose_codepoint_t utf8_to_ucs2(const char* s)
 {
     if (!s) return 0;
 
@@ -165,7 +199,7 @@ static codepoint_t utf8_to_ucs2(const char* s)
     if (l < 1) return 0;
     if (l == 1) return s[0];
 
-    codepoint_t ret = 0;
+    rose_codepoint_t ret = 0;
 
     for (int8_t i=0; i<l; i++)
     {
@@ -180,41 +214,95 @@ static codepoint_t utf8_to_ucs2(const char* s)
     return ret;
 }
 
-static void push_line_rect(display_cmd_buf_t *cb, vec2i_t p0, vec2i_t p1)
+static void push_line_rect(rose_display_cmd_buf_t *cb, rose_vec2i_t p0, rose_vec2i_t p1)
 {
     if (p0.x < 0) p0.x = 0;
     if (p0.y < 0) p0.y = 0;
-    if (p1.x > DISPLAY_WIDTH) p1.x = DISPLAY_WIDTH;
-    if (p1.y > DISPLAY_HEIGHT) p1.y = DISPLAY_HEIGHT;
+    if (p1.x > ROSE_DISPLAY_WIDTH) p1.x = ROSE_DISPLAY_WIDTH;
+    if (p1.y > ROSE_DISPLAY_HEIGHT) p1.y = ROSE_DISPLAY_HEIGHT;
     if (p1.x > p0.x && p1.y > p0.y)
     {
-        display_cmd_buf_push_rect(cb, p0, vec2i(p1.x - p0.x, p1.y - p0.y));
+        rose_display_cmd_buf_push_rect(cb, p0, rose_vec2i(p1.x - p0.x, p1.y - p0.y));
     }
 }
 
-void text_draw(const char* const content, const font_t* font, vec2i_t pos, int width, uint16_t color)
+rose_vec2i_t rose_text_measure(const char* const content, const rose_font_t* font, int width)
 {
-    if (!content || !font || !width) return;
+    if (!content || !font || !width) return rose_vec2i(0, 0);
 
-    if (disp_buffer == NULL) {
-        disp_buffer = display_get_framebuffer();
-        if (disp_buffer == NULL) return;
-    }
-
-    display_cmd_buf_t cmdbuf;
-    display_cmd_buf_init(&cmdbuf);
-
-    vec2i_t cursor = vec2i(0, 0);
+    rose_vec2i_t cursor = rose_vec2i(0, 0);
     int slen = strlen(content);
-    vec2i_t line_p0 = pos;
-    vec2i_t line_p1 = vec2i(pos.x, pos.y + font->line_height);
-
-    display_lock();
+    int max_x = 0;
 
     for (int str_cursor = 0; str_cursor < slen; str_cursor += utf8_len(content[str_cursor]))
     {
         bool force_newline = false;
-        codepoint_t cp = utf8_to_ucs2(content + str_cursor);
+        rose_codepoint_t cp = utf8_to_ucs2(content + str_cursor);
+        if (!cp) continue;
+
+        if (cp == 0x000A || cp == 0x000D)
+        {
+            if (cursor.x > max_x) max_x = cursor.x;
+            cursor.x = 0;
+            cursor.y += font->line_height;
+            continue;
+        }
+
+        int gidx = finder(font, cp);
+        if (gidx < 0) continue;
+        rose_glyph_t gl = font->glyphs[gidx];
+
+        if (cursor.x + gl.advance.x >= width)
+        {
+            if (cursor.x > max_x) max_x = cursor.x;
+            cursor.x = 0;
+            cursor.y += font->line_height;
+            force_newline = true;
+        }
+
+        if (gl.data_len > 0)
+        {
+            int right = cursor.x + gl.margin.x + gl.size.x;
+            if (right > max_x) max_x = right;
+        }
+
+        if (cp == 0x0020 && cursor.x == 0 && force_newline) continue;
+
+        cursor.x += gl.advance.x;
+        if (cursor.x > max_x) max_x = cursor.x;
+    }
+
+    return rose_vec2i(max_x, cursor.y + font->line_height);
+}
+
+void rose_text_draw(const char* const content, const rose_font_t* font, rose_vec2i_t pos, rose_vec2f_t pivot, int width, uint16_t color)
+{
+    if (!content || !font || !width) return;
+
+    if (disp_buffer == NULL) {
+        disp_buffer = rose_display_get_framebuffer();
+        if (disp_buffer == NULL) return;
+    }
+
+    if (pivot.x != 0.0f || pivot.y != 0.0f) {
+        rose_vec2i_t measured = rose_text_measure(content, font, width);
+        pos = rose_apply_pivot(pos, measured, pivot);
+    }
+
+    rose_display_cmd_buf_t cmdbuf;
+    rose_display_cmd_buf_init(&cmdbuf);
+
+    rose_vec2i_t cursor = rose_vec2i(0, 0);
+    int slen = strlen(content);
+    rose_vec2i_t line_p0 = pos;
+    rose_vec2i_t line_p1 = rose_vec2i(pos.x, pos.y + font->line_height);
+
+    rose_display_lock();
+
+    for (int str_cursor = 0; str_cursor < slen; str_cursor += utf8_len(content[str_cursor]))
+    {
+        bool force_newline = false;
+        rose_codepoint_t cp = utf8_to_ucs2(content + str_cursor);
         if (!cp) continue;
 
         if (cp == 0x000A || cp == 0x000D) // CR or LF
@@ -223,8 +311,8 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
             cursor.x = 0;
             cursor.y += font->line_height;
-            line_p0 = vec2i(pos.x, pos.y + cursor.y);
-            line_p1 = vec2i(pos.x, pos.y + cursor.y + font->line_height);
+            line_p0 = rose_vec2i(pos.x, pos.y + cursor.y);
+            line_p1 = rose_vec2i(pos.x, pos.y + cursor.y + font->line_height);
 
             if (cursor.y + pos.y >= 240) break;
             continue;
@@ -232,7 +320,7 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
         int gidx = finder(font, cp);
         if (gidx < 0) continue;
-        glyph_t gl = font->glyphs[gidx];
+        rose_glyph_t gl = font->glyphs[gidx];
 
         if (cursor.x + gl.advance.x >= width)
         {
@@ -240,15 +328,15 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
             cursor.x = 0;
             cursor.y += font->line_height;
-            line_p0 = vec2i(pos.x, pos.y + cursor.y);
-            line_p1 = vec2i(pos.x, pos.y + cursor.y + font->line_height);
+            line_p0 = rose_vec2i(pos.x, pos.y + cursor.y);
+            line_p1 = rose_vec2i(pos.x, pos.y + cursor.y + font->line_height);
 
             force_newline = true;
 
             if (cursor.y + pos.y >= 240) break;
         }
 
-        vec2i_t cs = cursor;
+        rose_vec2i_t cs = cursor;
         cs.x += gl.margin.x + pos.x;
         cs.y += gl.margin.y + pos.y;
 
@@ -261,10 +349,10 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
 
             switch (gl.depth)
             {
-            case GLY_BIT_1:
+            case ROSE_GLY_BIT_1:
                 draw_1b(gl.data, gl.size, cs, color);
                 break;
-            case GLY_BIT_4:
+            case ROSE_GLY_BIT_4:
                 draw_4b(gl.data, gl.size, cs, color);
                 break;
             }
@@ -277,6 +365,6 @@ void text_draw(const char* const content, const font_t* font, vec2i_t pos, int w
     }
 
     push_line_rect(&cmdbuf, line_p0, line_p1);
-    display_cmd_buf_submit(&cmdbuf);
-    display_unlock();
+    rose_display_cmd_buf_submit(&cmdbuf);
+    rose_display_unlock();
 }

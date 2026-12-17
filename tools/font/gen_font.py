@@ -186,7 +186,7 @@ def generate_font_files(
             bold_mode = f"synthetic(stroke_width={stroke_width})"
 
     ascent, descent = font.getmetrics()
-    depth_enum = "GLY_BIT_1" if depth == 1 else "GLY_BIT_4"
+    depth_enum = "ROSE_GLY_BIT_1" if depth == 1 else "ROSE_GLY_BIT_4"
     pil_mode = "1" if depth == 1 else "L"
 
     bitmap_pool = bytearray()
@@ -264,7 +264,7 @@ def generate_font_files(
         'extern "C" {',
         "#endif",
         "",
-        f"extern const font_t {symbol_name};",
+        f"extern const rose_font_t {symbol_name};",
         "",
         "#ifdef __cplusplus",
         "}",
@@ -301,7 +301,7 @@ def generate_font_files(
         c_lines.append("};")
         c_lines.append("")
 
-    c_lines.append(f"const font_t {symbol_name} = {{")
+    c_lines.append(f"const rose_font_t {symbol_name} = {{")
     c_lines.append(f"    .glyph_count = {len(glyph_entries)},")
     c_lines.append(f"    .line_height = {line_height},")
     c_lines.append("    .glyphs = {")

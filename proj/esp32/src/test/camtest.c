@@ -576156,7 +576156,7 @@ static const uint16_t camtest_frames[6912000] = {
     0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF
 };
 
-const rgb565_stream_t camtest = {
+const rose_rgb565_stream_t camtest = {
     .size = { 240, 200 },
     .frame_count = 144,
     .fps = 12,

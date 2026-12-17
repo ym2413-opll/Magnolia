@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-extern const font_t pretendardjp_regular_16_4b;
+extern const rose_font_t pretendardjp_regular_16_4b;
 
 #ifdef __cplusplus
 }

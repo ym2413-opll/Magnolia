@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-extern const font_t galmuri11_12_1b;
+extern const rose_font_t galmuri11_12_1b;
 
 #ifdef __cplusplus
 }

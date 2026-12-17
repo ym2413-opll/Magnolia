@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-extern const image_t ui;
+extern const rose_image_t ui;
 
 #ifdef __cplusplus
 }

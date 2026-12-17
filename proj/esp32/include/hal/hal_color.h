@@ -1,0 +1,34 @@
+#ifndef ROSE_HAL_COLOR_H
+#define ROSE_HAL_COLOR_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "base.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    uint16_t r;
+    uint16_t g;
+    uint16_t b;
+    uint16_t c;
+} rose_color_raw_t;
+
+typedef struct {
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} rose_color_rgb8_t;
+
+bool rose_color_init(void);
+bool rose_color_read_raw(rose_color_raw_t *out);
+bool rose_color_read_rgb8(rose_color_rgb8_t *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // ROSE_HAL_COLOR_H
