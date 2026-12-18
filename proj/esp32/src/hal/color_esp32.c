@@ -24,6 +24,8 @@ bool rose_color_init(void) {
         return true;
     }
 
+    rose_color_load_white_ref();
+
     i2c_master_bus_config_t bus_cfg = {0};
     bus_cfg.i2c_port = I2C_NUM_0;
     bus_cfg.sda_io_num = (gpio_num_t)TCS34725_PIN_SDA;
@@ -64,25 +66,5 @@ bool rose_color_read_raw(rose_color_raw_t *out) {
     out->r = (uint16_t)(raw[2] | ((uint16_t)raw[3] << 8));
     out->g = (uint16_t)(raw[4] | ((uint16_t)raw[5] << 8));
     out->b = (uint16_t)(raw[6] | ((uint16_t)raw[7] << 8));
-    return true;
-}
-
-bool rose_color_read_rgb8(rose_color_rgb8_t *out) {
-    rose_color_raw_t raw;
-    if (out == NULL || !rose_color_read_raw(&raw)) {
-        return false;
-    }
-    if (raw.c == 0) {
-        out->r = 0;
-        out->g = 0;
-        out->b = 0;
-        return true;
-    }
-    uint32_t r = ((uint32_t)raw.r * 255U) / raw.c;
-    uint32_t g = ((uint32_t)raw.g * 255U) / raw.c;
-    uint32_t b = ((uint32_t)raw.b * 255U) / raw.c;
-    out->r = (uint8_t)(r > 255U ? 255U : r);
-    out->g = (uint8_t)(g > 255U ? 255U : g);
-    out->b = (uint8_t)(b > 255U ? 255U : b);
     return true;
 }

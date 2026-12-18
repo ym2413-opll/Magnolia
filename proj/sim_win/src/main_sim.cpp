@@ -165,7 +165,7 @@ int main(int argc, char *argv[]) {
 
         // 3. TCS34725 Color Sensor Window
         ImGui::SetNextWindowPos(ImVec2(530, 136), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(520, 145), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(520, 185), ImGuiCond_FirstUseEver);
         ImGui::Begin("TCS34725 Color Sensor (0x29)");
         {
             {
@@ -176,11 +176,31 @@ int main(int argc, char *argv[]) {
             rose_color_raw_t raw{};
             rose_color_read_raw(&raw);
             ImGui::Text("Raw 16-bit: R=%u  G=%u  B=%u  C=%u", raw.r, raw.g, raw.b, raw.c);
+
+            rose_color_rgb8_t rgb8{};
+            rose_color_read_rgb8(&rgb8);
+            ImGui::Text("Calibrated RGB8: R=%u  G=%u  B=%u", rgb8.r, rgb8.g, rgb8.b);
+
+            rose_color_raw_t white_ref{};
+            if (rose_color_get_white_ref(&white_ref)) {
+                ImGui::Text("White Ref: R=%u  G=%u  B=%u  C=%u",
+                            white_ref.r, white_ref.g, white_ref.b, white_ref.c);
+            } else {
+                ImGui::TextUnformatted("White Ref: (not set)");
+            }
+
+            if (ImGui::Button("Calibrate White")) {
+                rose_color_calibrate_white(1);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Reset White")) {
+                rose_color_reset_white();
+            }
         }
         ImGui::End();
 
         // 4. Camera & Power Window
-        ImGui::SetNextWindowPos(ImVec2(530, 290), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(ImVec2(530, 330), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(520, 155), ImGuiCond_FirstUseEver);
         ImGui::Begin("Camera & Power");
         {

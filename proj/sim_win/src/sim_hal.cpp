@@ -393,10 +393,11 @@ void rose_camera_release(rose_camera_frame_t *frame) {
 /* ---------------- HAL: Color Sensor (TCS34725) ---------------- */
 
 bool rose_color_init(void) {
+    rose_color_load_white_ref();
     return true;
 }
 
-bool rose_color_read_rgb8(rose_color_rgb8_t *out) {
+static bool sim_color_read_target_rgb8(rose_color_rgb8_t *out) {
     if (!out) return false;
     bool sample_cam = false;
     float r_f = 0.0f, g_f = 0.0f, b_f = 0.0f;
@@ -434,7 +435,7 @@ bool rose_color_read_rgb8(rose_color_rgb8_t *out) {
 
 bool rose_color_read_raw(rose_color_raw_t *out) {
     rose_color_rgb8_t rgb;
-    if (!out || !rose_color_read_rgb8(&rgb)) return false;
+    if (!out || !sim_color_read_target_rgb8(&rgb)) return false;
     out->r = (uint16_t)rgb.r * 257U;
     out->g = (uint16_t)rgb.g * 257U;
     out->b = (uint16_t)rgb.b * 257U;

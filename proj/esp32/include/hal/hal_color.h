@@ -27,6 +27,13 @@ bool rose_color_init(void);
 bool rose_color_read_raw(rose_color_raw_t *out);
 bool rose_color_read_rgb8(rose_color_rgb8_t *out);
 
+bool rose_color_calibrate_white(uint8_t samples);
+bool rose_color_set_white_ref(const rose_color_raw_t *ref);
+bool rose_color_get_white_ref(rose_color_raw_t *out);
+bool rose_color_reset_white(void);
+bool rose_color_has_white_ref(void);
+bool rose_color_load_white_ref(void);
+
 #ifdef __cplusplus
 }
 #endif

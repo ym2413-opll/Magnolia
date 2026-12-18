@@ -3,12 +3,15 @@
 #include "esp_timer.h"
 #include "display.h"
 #include "mode_shared.h"
+#include "nvs_flash.h"
+#include "nvs.h"
 #include "text.h"
 
 #include "font/galmuri11_12_1b.h"
 #include "font/galmuri11_12_bold_1b.h"
 #include "font/pretendardjp_regular_16_4b.h"
 #include "hal/hal_camera.h"
+#include "hal/hal_color.h"
 #include "hal/hal_input.h"
 
 #include "image/kuroko.h"
@@ -41,6 +44,12 @@ void cam_thread(void* arg) {
 void setup() {
     Serial.begin(115200);
 
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        err = nvs_flash_init();
+    }
+
     if (!rose_display_init()) {
         Serial.println("Display init failed!");
         while (true) {
@@ -50,6 +59,9 @@ void setup() {
 
     rose_camera_init();
     rose_input_init();
+    if (!rose_color_init()) {
+        Serial.println("Color sensor init failed!");
+    }
     rose_image_init();
     rose_text_init();
 
@@ -60,7 +72,25 @@ void setup() {
 
     // xTaskCreatePinnedToCore(cam_thread, "camera", 4096, NULL, 2, NULL, 0);
 
+    nvs_handle_t h;
+    if (nvs_open("rose", NVS_READONLY, &h) == ESP_OK) {
+        bool data;
+        size_t len = sizeof(data); // 호출 전 버퍼 크기를 반드시 대입
+        if (nvs_get_blob(h, "first", &data, &len) == ESP_OK && len == sizeof(data)) {
+            if (data) {
+                rose_mode_oobe.enter(nullptr);
+            }
+            else {
+                rose_mode_main.enter(nullptr);
+            }
+        }
+        nvs_close(h);
+        goto ret;
+    }
+
     rose_mode_oobe.enter(nullptr);
+
+ret:
 }
 
 void loop() {
