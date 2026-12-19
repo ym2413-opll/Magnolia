@@ -181,6 +181,14 @@ int main(int argc, char *argv[]) {
             rose_color_read_rgb8(&rgb8);
             ImGui::Text("Calibrated RGB8: R=%u  G=%u  B=%u", rgb8.r, rgb8.g, rgb8.b);
 
+            rose_color_raw_t dark_ref{};
+            if (rose_color_get_dark_ref(&dark_ref)) {
+                ImGui::Text("Dark Ref : R=%u  G=%u  B=%u  C=%u",
+                            dark_ref.r, dark_ref.g, dark_ref.b, dark_ref.c);
+            } else {
+                ImGui::TextUnformatted("Dark Ref : (not set)");
+            }
+
             rose_color_raw_t white_ref{};
             if (rose_color_get_white_ref(&white_ref)) {
                 ImGui::Text("White Ref: R=%u  G=%u  B=%u  C=%u",
@@ -189,12 +197,16 @@ int main(int argc, char *argv[]) {
                 ImGui::TextUnformatted("White Ref: (not set)");
             }
 
+            if (ImGui::Button("Calibrate Dark")) {
+                rose_color_calibrate_dark(1);
+            }
+            ImGui::SameLine();
             if (ImGui::Button("Calibrate White")) {
                 rose_color_calibrate_white(1);
             }
             ImGui::SameLine();
-            if (ImGui::Button("Reset White")) {
-                rose_color_reset_white();
+            if (ImGui::Button("Reset Cal")) {
+                rose_color_reset_calibration();
             }
         }
         ImGui::End();

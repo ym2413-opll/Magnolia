@@ -34,6 +34,14 @@ bool rose_color_reset_white(void);
 bool rose_color_has_white_ref(void);
 bool rose_color_load_white_ref(void);
 
+bool rose_color_calibrate_dark(uint8_t samples);
+bool rose_color_set_dark_ref(const rose_color_raw_t *ref);
+bool rose_color_get_dark_ref(rose_color_raw_t *out);
+bool rose_color_reset_dark(void);
+bool rose_color_has_dark_ref(void);
+
+bool rose_color_reset_calibration(void);
+
 #ifdef __cplusplus
 }
 #endif

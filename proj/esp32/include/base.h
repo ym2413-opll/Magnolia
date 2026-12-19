@@ -5,8 +5,13 @@
 #ifndef ROSE_BASE_H
 #define ROSE_BASE_H
 
+#ifdef __cplusplus
+#define rose_vec2i(x, y) (rose_vec2i_t{ (x), (y) })
+#define rose_vec2f(x, y) (rose_vec2f_t{ (x), (y) })
+#else
 #define rose_vec2i(x, y) ((rose_vec2i_t){ (x), (y) })
 #define rose_vec2f(x, y) ((rose_vec2f_t){ (x), (y) })
+#endif
 
 typedef struct
 {

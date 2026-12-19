@@ -129,7 +129,7 @@
       "id": "cameraLegend",
       "top": 750,
       "left": 95,
-      "attrs": {"text": "실물 카메라 → FireBeetle CAM 리본 단자\n현재는 연결 표기만 지원합니다.\n실물 통합 전 LCD DC(GPIO7)를 카메라와 분리하세요."}
+      "attrs": {"text": "실물 카메라 → FireBeetle CAM 리본 단자\n현재는 연결 표기만 지원합니다."}
     }
   ],
   "connections": [
@@ -140,7 +140,7 @@
     ["esp:17", "lcd:SCK", "yellow", ["h40", "v-70", "h200"]],
     ["esp:15", "lcd:MOSI", "green", ["h50", "v-80", "h190"]],
     ["esp:10", "lcd:CS", "blue", ["h60", "v-90", "h500", "v130"]],
-    ["esp:7", "lcd:DC", "purple", ["h70", "v-100", "h500", "v150"]],
+    ["esp:16", "lcd:DC", "purple", ["h70", "v-100", "h500", "v150"]],
     ["esp:18", "lcd:RST", "orange", ["h80", "v-110", "h500", "v170"]],
     ["esp:3V3.1", "lcd:BLK", "red", ["h30", "v-120", "h560", "v190"]],
     ["colorSensor:VCC", "esp:3V3.1", "red", ["h-38.4", "v-57.6"]],

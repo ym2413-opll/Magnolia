@@ -6,8 +6,7 @@
 
 #include "display.h"
 #include "hal/hal_input.h"
-#include "nvs_flash.h"
-#include "nvs.h"
+#include "settings.h"
 #include "text.h"
 
 #include <math.h>
@@ -34,14 +33,8 @@ static void oobe_button(const rose_input_event_t *ev, void *_) {
     if (ev->duration_ms >= 1000) return;
     if (ev->button != ROSE_BTN_MEASURE) return;
 
-    nvs_handle_t h;
-    if (nvs_open("rose", NVS_READWRITE, &h) == ESP_OK) {
-        bool data = false;
-        nvs_set_blob(h, "first", &data, sizeof(data)); // 구조체/배열용
-
-        nvs_commit(h); // 플래시에 실제 반영 (필수)
-        nvs_close(h);  // 핸들 닫기
-    }
+    rose_settings.first_boot = false;
+    rose_settings_save();
 
     wait = false;
     rose_input_set_callback(NULL, NULL);

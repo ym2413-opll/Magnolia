@@ -11,8 +11,6 @@
 /*
  * DFRobot FireBeetle 2 ESP32-S3 camera ribbon pinout (OV2640).
  * NOTE:
- *  - CAM_PIN_D4 (Y6) uses GPIO7, which currently conflicts with ROSE_DISPLAY_PIN_DC (GPIO7).
- *    Relocate ROSE_DISPLAY_PIN_DC before enabling both LCD and camera on real hardware.
  *  - On FireBeetle 2 ESP32-S3, onboard AXP313A camera power must be enabled before calling
  *    rose_camera_init().
  */

@@ -116,9 +116,9 @@ static void IRAM_ATTR draw_1b(const uint8_t* restrict glyph_bmp,
 
 static inline uint16_t blend_4b_px(uint16_t raw_bg_be, uint32_t fg_exp, uint8_t a4) {
     uint32_t alpha = (uint32_t)a4 + (a4 >> 3);
-    uint32_t bg_exp = rose_display_expand_rgb565(__builtin_bswap16(raw_bg_be));
+    uint32_t bg_exp = rose_display_expand_rgb565(rose_display_swap16(raw_bg_be));
     uint32_t res_exp = (fg_exp * alpha + bg_exp * (16U - alpha)) >> 4;
-    return __builtin_bswap16(rose_display_compact_rgb565(res_exp));
+    return rose_display_swap16(rose_display_compact_rgb565(res_exp));
 }
 
 static void IRAM_ATTR draw_4b(const uint8_t* restrict glyph_bmp,
@@ -132,7 +132,7 @@ static void IRAM_ATTR draw_4b(const uint8_t* restrict glyph_bmp,
     if (x0 >= x1 || y0 >= y1) return;
 
     const int src_stride = (box.x + 1) >> 1;
-    const uint16_t fg_le = __builtin_bswap16(fg_rgb565);
+    const uint16_t fg_le = rose_display_swap16(fg_rgb565);
     const uint32_t fg_exp = rose_display_expand_rgb565(fg_le);
     const uint16_t fg_out = fg_rgb565;
 

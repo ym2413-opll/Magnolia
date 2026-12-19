@@ -1,54 +1,147 @@
 #include <Arduino.h>
+#include <cstdarg>
+#include <cstdio>
 
+#include "esp_system.h"
 #include "esp_timer.h"
+#ifdef ESP_PLATFORM
+#include "driver/gpio.h"
+#include "esp_sleep.h"
+#endif
 #include "display.h"
+#include "image.h"
 #include "mode_shared.h"
 #include "nvs_flash.h"
-#include "nvs.h"
+#include "settings.h"
 #include "text.h"
 
 #include "font/galmuri11_12_1b.h"
 #include "font/galmuri11_12_bold_1b.h"
+#include "font/galmuri9.h"
 #include "font/pretendardjp_regular_16_4b.h"
 #include "hal/hal_camera.h"
 #include "hal/hal_color.h"
 #include "hal/hal_input.h"
 
-#include "image/kuroko.h"
-#include "image/ui.h"
-
 #include "test/camtest.h"
 
-void cam_thread(void* arg) {
-    static int frame = 0;
+static inline void memset32(uint32_t *dst, uint32_t val, size_t count) {
+    while (count--) {
+        *dst++ = val;
+    }
+}
 
-    uint16_t* disp = rose_display_get_framebuffer();
-
-    const size_t frame_pixels = (size_t)camtest.size.x * (size_t)camtest.size.y;
-
-    while (true) {
-        rose_display_lock();
-        memcpy(disp, camtest.frames + (frame_pixels * (size_t)frame), frame_pixels * sizeof(uint16_t));
-        rose_display_flush_rect(rose_vec2i(0, 0), camtest.size);
-        rose_display_unlock();
-
-        vTaskDelay(pdMS_TO_TICKS(83));
-
-        frame++;
-        frame %= camtest.frame_count;
+static inline void IRAM_ATTR memset16(uint16_t *dst, uint16_t val, size_t count) {
+#ifdef ESP_PLATFORM
+    // 1. 16바이트 정렬 맞추기
+    while (count > 0 && (((uintptr_t)dst & 0x0FU) != 0)) {
+        *dst++ = val;
+        count--;
     }
 
-    vTaskDelete(NULL);
+    // 2. 128-bit (8픽셀) 단위 고속 채우기
+    if (count >= 8) {
+        uint32_t v32 = ((uint32_t)val << 16) | val;
+        uint32_t vec[4] __attribute__((aligned(16))) = { v32, v32, v32, v32 };
+        size_t blocks = count >> 3;
+
+        asm volatile (
+            "ee.vld.128.ip  q0, %[v], 0    \n\t"
+            "loopnez        %[n], 1f       \n\t"
+            "ee.vst.128.ip  q0, %[dst], 16 \n\t"
+            "1:                            \n\t"
+            : [dst] "+r"(dst)
+            : [v] "r"(vec), "m"(vec), [n] "r"(blocks)
+            : "memory"
+        );
+        count &= 7;
+    }
+
+    // 3. 남은 0~7개 처리
+    while (count-- > 0) {
+        *dst++ = val;
+    }
+#else
+    if (count > 0 && (((uintptr_t)dst & 2U) != 0)) {
+        *dst++ = val;
+        count--;
+    }
+
+    uint32_t v32 = ((uint32_t)val << 16) | val;
+    uint32_t *dst32 = (uint32_t *)dst;
+    size_t pairs = count >> 1;
+    while (pairs-- > 0) {
+        *dst32++ = v32;
+    }
+
+    if (count & 1U) {
+        *(uint16_t *)dst32 = val;
+    }
+#endif
+}
+
+static void panic(const char* const content, ...)
+{
+    static char buf[1024] = "";
+
+    va_list v;
+    va_start(v, content);
+
+    vsnprintf(buf, 1024, content, v);
+    va_end(v);
+
+    Serial.println(buf);
+
+    uint16_t* fb = rose_display_get_framebuffer();
+    uint16_t blue = rose_display_rgb565_be(0, 0, 31);
+
+    rose_display_lock();
+
+    memset16(fb, blue, ROSE_DISPLAY_FB_PIXELS);
+    rose_text_draw(buf, &galmuri9, rose_vec2i(8, 8), ROSE_PIVOT_TOP_LEFT, 224, 0xFFFF);
+    rose_display_flush_full();
+
+#ifdef ESP_PLATFORM
+    Serial.flush();
+    gpio_hold_en((gpio_num_t)ROSE_DISPLAY_PIN_RST);
+#endif
+
+    const int band_h = galmuri9.line_height + 4;
+    const int band_y = ROSE_DISPLAY_HEIGHT - 8 - band_h;
+    char count_buf[32];
+
+    for (int sec = 15; sec > 0; sec--)
+    {
+        memset16(fb + (size_t)band_y * ROSE_DISPLAY_WIDTH, blue, (size_t)band_h * ROSE_DISPLAY_WIDTH);
+        snprintf(count_buf, sizeof(count_buf), "Rebooting in %ds...", sec);
+        rose_text_draw(count_buf, &galmuri9, rose_vec2i(8, ROSE_DISPLAY_HEIGHT - 8), ROSE_PIVOT_BOTTOM_LEFT, 224, 0xFFFF);
+        rose_display_flush_rect(rose_vec2i(0, band_y), rose_vec2i(ROSE_DISPLAY_WIDTH, band_h));
+
+#ifdef ESP_PLATFORM
+        esp_sleep_enable_timer_wakeup(1000000ULL);
+        if (esp_light_sleep_start() != ESP_OK)
+        {
+            delay(1000);
+        }
+#else
+        delay(1000);
+#endif
+    }
+
+    memset16(fb + (size_t)band_y * ROSE_DISPLAY_WIDTH, blue, (size_t)band_h * ROSE_DISPLAY_WIDTH);
+    rose_text_draw("Rebooting...", &galmuri9, rose_vec2i(8, ROSE_DISPLAY_HEIGHT - 8), ROSE_PIVOT_BOTTOM_LEFT, 224, 0xFFFF);
+    rose_display_flush_rect(rose_vec2i(0, band_y), rose_vec2i(ROSE_DISPLAY_WIDTH, band_h));
+
+    Serial.println("Rebooting...");
+#ifdef ESP_PLATFORM
+    Serial.flush();
+    gpio_hold_dis((gpio_num_t)ROSE_DISPLAY_PIN_RST);
+#endif
+    esp_restart();
 }
 
 void setup() {
     Serial.begin(115200);
-
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        nvs_flash_erase();
-        err = nvs_flash_init();
-    }
 
     if (!rose_display_init()) {
         Serial.println("Display init failed!");
@@ -56,75 +149,31 @@ void setup() {
             delay(1000);
         }
     }
-
-    rose_camera_init();
-    rose_input_init();
-    if (!rose_color_init()) {
-        Serial.println("Color sensor init failed!");
-    }
     rose_image_init();
     rose_text_init();
 
-    // rose_image_draw(&ui    , rose_vec2i(0,  0), ROSE_PIVOT_TOP_LEFT, 255);
-    // rose_image_draw(&kuroko, rose_vec2i(0, 36), ROSE_PIVOT_TOP_LEFT, 128);
-    //
-    // rose_text_draw("나는 농구가 좋아요", &pretendardjp_regular_16_4b, rose_vec2i(4, 4), ROSE_PIVOT_TOP_LEFT, 240 - 16, rose_display_rgb565_be(0, 63, 0));
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        err = nvs_flash_init();
 
-    // xTaskCreatePinnedToCore(cam_thread, "camera", 4096, NULL, 2, NULL, 0);
-
-    nvs_handle_t h;
-    if (nvs_open("rose", NVS_READONLY, &h) == ESP_OK) {
-        bool data;
-        size_t len = sizeof(data); // 호출 전 버퍼 크기를 반드시 대입
-        if (nvs_get_blob(h, "first", &data, &len) == ESP_OK && len == sizeof(data)) {
-            if (data) {
-                rose_mode_oobe.enter(nullptr);
-            }
-            else {
-                rose_mode_main.enter(nullptr);
-            }
-        }
-        nvs_close(h);
-        goto ret;
+        if (err) panic("ESP: NVS init. failed.");
     }
 
-    rose_mode_oobe.enter(nullptr);
+    rose_settings_load();
 
-ret:
+    if (!rose_camera_init()) panic("ESP: Camera init. failed.");
+    if (!rose_input_init())  panic("ESP: Input device init. failed.");
+    if (!rose_color_init())  panic("ESP: Color sensor init. failed.");
+
+    if (rose_settings.first_boot) {
+        rose_mode_oobe.enter(nullptr);
+    } else {
+        rose_mode_main.enter(nullptr);
+    }
 }
 
 void loop() {
     rose_input_poll();
     delay(5);
-    // static uint32_t frame_count = 0;
-    // static int64_t last_time = 0;
-    // static uint8_t tick = 0;
-    //
-    // if (last_time == 0) {
-    //     last_time = esp_timer_get_time();
-    // }
-    //
-    // uint8_t r5 = (tick >> 3) & 0x1F;
-    // uint8_t g6 = (tick >> 2) & 0x3F;
-    // uint8_t b5 = ((tick * 3) >> 3) & 0x1F;
-    // tick++;
-    //
-    // uint16_t color_be = display_rgb565_be(r5, g6, b5);
-    // uint32_t color32 = ((uint32_t)color_be << 16) | color_be;
-    // uint32_t *fb32 = (uint32_t *)display_get_framebuffer();
-    // for (size_t i = 0; i < (DISPLAY_FB_BYTES / 4); i++) {
-    //     fb32[i] = color32;
-    // }
-    //
-    // display_flush_full();
-    // frame_count++;
-    //
-    // // 1초마다 실제 측정된 FPS를 시리얼 모니터에 출력
-    // int64_t now = esp_timer_get_time();
-    // if (now - last_time >= 1000000) {
-    //     float fps = (float)frame_count * 1000000.0f / (float)(now - last_time);
-    //     Serial.printf("Actual Render Speed: %.2f FPS\n", fps);
-    //     frame_count = 0;
-    //     last_time = now;
-    // }
 }

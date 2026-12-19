@@ -16,6 +16,7 @@ typedef struct {
 
 extern rose_mode_t rose_mode_oobe;
 extern rose_mode_t rose_mode_main;
+extern rose_mode_t rose_mode_calibrate;
 
 #ifdef __cplusplus
 }

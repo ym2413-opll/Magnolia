@@ -1,0 +1,3 @@
+cmake -S proj/sim_win -B proj/sim_win/build; cmake --build proj/sim_win/build --config Release --parallel; .\proj\sim_win\build\Release\rose_sim.exe
+
+cmake -S proj/sim_win -B proj/sim_win/build -G Ninja -DCMAKE_BUILD_TYPE=Release; cmake --build proj/sim_win/build --parallel; .\proj\sim_win\build\Debug\rose_sim.exe

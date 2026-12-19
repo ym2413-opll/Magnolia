@@ -2,6 +2,7 @@
 
 #include "Arduino.h"
 #include "display.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -17,11 +18,22 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 static const auto kBootTime = std::chrono::steady_clock::now();
 
@@ -467,6 +479,25 @@ bool rose_power_is_charging(void) {
 
 bool rose_power_is_usb_connected(void) {
     return sim_state().usb_connected.load(std::memory_order_relaxed);
+}
+
+void esp_restart(void) {
+    std::fflush(stdout);
+    std::fflush(stderr);
+#ifdef _WIN32
+    wchar_t exe_path[MAX_PATH] = {};
+    if (GetModuleFileNameW(NULL, exe_path, MAX_PATH) > 0) {
+        std::wstring cmd(GetCommandLineW());
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        if (CreateProcessW(exe_path, cmd.data(), NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+            CloseHandle(pi.hProcess);
+            CloseHandle(pi.hThread);
+        }
+    }
+#endif
+    std::_Exit(0);
 }
 
 } // extern "C"
